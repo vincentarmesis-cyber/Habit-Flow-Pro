@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Habit Flow Pro</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <div class="header-row">
+            <h1>Habit Flow</h1>
+            <button id="themeToggle" onclick="toggleTheme()">🌙</button>
+        </div>
+
+        <div class="stats-container">
+            <div class="stat-box">
+                <span id="completedCount">0</span>
+                <small>Done</small>
+            </div>
+            <div class="stat-box">
+                <span id="totalCount">0</span>
+                <small>Total</small>
+            </div>
+        </div>
+
+        <div class="input-section">
+            <input type="text" id="habitInput" placeholder="Enter a new habit...">
+            <button class="add-btn" onclick="addHabit()">Add</button>
+        </div>
+
+        <ul id="habitList"></ul>
+
+        <button class="share-btn" onclick="shareStats()">Share My Streaks 📲</button>
+        <button class="clear-btn" onclick="clearAllData()">Reset All Data</button>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>
+:root {
+    --bg: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    --card: white;
+    --text: #333;
+    --accent: #764ba2;
+    --item-bg: rgba(0,0,0,0.03);
+}
+
+body.dark-mode {
+    --bg: #1a1a2e;
+    --card: #16213e;
+    --text: #e94560;
+    --accent: #e94560;
+    --item-bg: rgba(255,255,255,0.05);
+}
+
+body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', sans-serif;
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+    margin: 0;
+    transition: 0.3s;
+}
+
+.container {
+    background: var(--card);
+    padding: 2rem;
+    border-radius: 20px;
+    width: 380px;
+    margin: 40px 10px;
+    box-shadow: 0 15px 35px rgba(0,0,0,0.3);
+    height: fit-content;
+}
+
+.header-row { display: flex; justify-content: space-between; align-items: center; }
+
+.stats-container {
+    display: flex;
+    justify-content: space-around;
+    background: var(--item-bg);
+    padding: 15px;
+    border-radius: 12px;
+    margin: 20px 0;
+}
+
+.stat-box { text-align: center; }
+.stat-box span { display: block; font-size: 24px; font-weight: bold; }
+
+.input-section { display: flex; gap: 10px; margin-bottom: 20px; }
+input { flex: 1; padding: 12px; border-radius: 8px; border: 1px solid #ddd; }
+
+.add-btn { background: var(--accent); color: white; border: none; padding: 10px 15px; border-radius: 8px; cursor: pointer; }
+
+ul { padding: 0; }
+li {
+    background: var(--item-bg);
+    margin-bottom: 10px;
+    padding: 15px;
+    border-radius: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    animation: popIn 0.3s ease-out;
+    cursor: pointer;
+}
+
+@keyframes popIn {
+    0% { transform: scale(0.9); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+.completed { opacity: 0.5; text-decoration: line-through; }
+
+.share-btn { width: 100%; background: #28a745; color: white; border: none; padding: 12px; border-radius: 8px; margin-top: 10px; font-weight: bold; cursor: pointer; }
+.clear-btn { width: 100%; background: transparent; color: #ff4d4d; border: 1px solid #ff4d4d; margin-top: 10px; padding: 8px; border-radius: 8px; cursor: pointer; }
+
+#themeToggle { background: none; border: none; font-size: 24px; cursor: pointer; }
+const habitInput = document.getElementById('habitInput');
+const habitList = document.getElementById('habitList');
+const ding = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
+
+let habits = JSON.parse(localStorage.getItem('myHabits')) || [];
+
+// Initialize Theme & List
+if(localStorage.getItem('theme') === 'dark') document.body.classList.add('dark-mode');
+renderHabits();
+
+function addHabit() {
+    const text = habitInput.value.trim();
+    if (text) {
+        habits.push({ text, completed: false, streak: 0, lastDate: null });
+        habitInput.value = '';
+        update();
+    }
+}
+
+function toggleHabit(index) {
+    const h = habits[index];
+    const now = new Date().getTime();
+    const day = 86400000;
+
+    if (!h.completed) {
+        if (!h.lastDate || (now - h.lastDate) <= day * 2) h.streak++;
+        else h.streak = 1;
+        
+        h.lastDate = now;
+        h.completed = true;
+        ding.play();
+        confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+    } else {
+        h.completed = false;
+    }
+    update();
+}
+
+function renderHabits() {
+    habitList.innerHTML = '';
+    let completedCount = 0;
+
+    habits.forEach((h, i) => {
+        if(h.completed) completedCount++;
+        const li = document.createElement('li');
+        li.className = h.completed ? 'completed' : '';
+        li.innerHTML = `
+            <div onclick="toggleHabit(${i})">
+                <strong>${h.text}</strong>
+                <div style="font-size: 12px; color: #ffa500;">🔥 ${h.streak} day streak</div>
+            </div>
+            <button onclick="deleteHabit(${i})" style="border:none; background:none; cursor:pointer;">❌</button>
+        `;
+        habitList.appendChild(li);
+    });
+
+    document.getElementById('completedCount').innerText = completedCount;
+    document.getElementById('totalCount').innerText = habits.length;
+}
+
+function update() {
+    localStorage.setItem('myHabits', JSON.stringify(habits));
+    renderHabits();
+}
+
+function deleteHabit(i) {
+    habits.splice(i, 1);
+    update();
+}
+
+function toggleTheme() {
+    document.body.classList.toggle('dark-mode');
+    localStorage.setItem('theme', document.body.classList.contains('dark-mode') ? 'dark' : 'light');
+}
+
+async function shareStats() {
+    const total = habits.reduce((sum, h) => sum + h.streak, 0);
+    try {
+        await navigator.share({
+            title: 'Habit Flow',
+            text: `I've hit ${total} total streak days! 🚀`,
+            url: window.location.href
+        });
+    } catch (err) { alert("Stats shared in your heart! (Browser not supported)"); }
+}
+
+function clearAllData() {
+    if(confirm("Reset everything?")) { habits = []; update(); }
+}
